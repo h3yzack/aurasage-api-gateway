@@ -1,0 +1,61 @@
+server:
+  port: 9090
+
+services:
+   document:
+      prefix: /documents/v1
+   storage:
+      prefix: /storage/v1
+
+spring:
+  application:
+    name: aurasage-api-gateway
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: lb://aurasage-api-gateway/.well-known/jwks.json
+
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+          lower-case-service-id: true
+
+      routes:
+        - id: aurasage-document-api
+          uri: lb://aurasage-document-service
+          predicates:
+            - Path=${services.document.prefix}/**
+          filters:
+            - StripPrefix=2
+
+        - id: aurasage-storage-api
+          uri: lb://aurasage-storage-service
+          predicates:
+            - Path=${services.storage.prefix}/**
+          filters:
+            - StripPrefix=2
+
+        - id: identity-jwks
+          uri: lb://iam-service
+          predicates:
+            - Path=/.well-known/jwks.json
+
+springdoc:
+  swagger-ui:
+    enabled: true
+    path: /openapi/swagger-ui.html
+    urls:
+      - name: Document Service
+        url: ${services.document.prefix}/openapi/v1/api-docs
+      - name: Storage Service
+        url: ${services.storage.prefix}/openapi/v1/api-docs
+
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
